@@ -1,0 +1,23 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+backend/venv/
+venv/
+.venv/
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/

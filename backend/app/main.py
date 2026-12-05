@@ -21,6 +21,7 @@ app.add_middleware(
         "https://nexora12-git-main-nexora-0b99.vercel.app",
         "https://nexora12-6m2qy91uj-nexora-0b99.vercel.app"
     ],
+    allow_origin_regex=r"https://nexora12-[a-z0-9]+-nexora-0b99\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"]

@@ -17,6 +17,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "https://nexora12-sage.vercel.app",
         "https://nexora12-git-main-nexora-0b99.vercel.app",
         "https://nexora12-6m2qy91uj-nexora-0b99.vercel.app"
     ],

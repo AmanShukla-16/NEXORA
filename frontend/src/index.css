@@ -470,4 +470,131 @@ button:disabled { opacity: .6; cursor: not-allowed; }
     flex-direction: column;
   }
 }
+.ai-report {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ai-report-section {
+  padding: 18px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  background: rgba(255,255,255,0.015);
+}
+
+.ai-report-section h4 {
+  font-size: 15px;
+  margin: 0 0 15px;
+  color: #dcd9ff;
+}
+
+.ai-report-section > p {
+  line-height: 1.75;
+  color: #b9b9ca;
+}
+
+.ai-detail-card {
+  padding: 15px;
+  margin-top: 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  background: rgba(255,255,255,0.025);
+}
+
+.ai-detail-card strong {
+  display: block;
+  color: #ededfa;
+  margin-bottom: 8px;
+}
+
+.ai-detail-card p {
+  color: #b9b9ca;
+  line-height: 1.65;
+  margin: 5px 0;
+}
+
+.ai-detail-card span {
+  color: #9999ad;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-list-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0;
+  color: #c9c9d8;
+  line-height: 1.6;
+}
+
+.ai-list-item svg {
+  color: #42d6a0;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.quality-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quality-card {
+  padding: 14px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  background: rgba(255,255,255,0.025);
+}
+
+.quality-card span {
+  display: block;
+  text-transform: capitalize;
+  color: #a99cff;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.quality-card p {
+  color: #b9b9ca;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.ai-verdict {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgba(139,92,246,0.3);
+  border-radius: 12px;
+  background: rgba(139,92,246,0.08);
+}
+
+.ai-verdict svg {
+  color: #a78bfa;
+  flex-shrink: 0;
+}
+
+.ai-verdict strong {
+  color: #dcd3ff;
+}
+
+.ai-verdict p {
+  color: #c2bfd2;
+  line-height: 1.7;
+  margin: 7px 0 0;
+}
+
+@media (max-width: 650px) {
+  .quality-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-report-section {
+    padding: 14px;
+  }
+}
 

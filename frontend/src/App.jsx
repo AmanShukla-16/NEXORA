@@ -87,6 +87,10 @@ function App() {
     'password = "admin123"\n\nuser_input = input("Enter command: ")\nresult = eval(user_input)\n\ntry:\n    print(result)\nexcept:\n    pass'
   );
 
+  const [selectedFileName, setSelectedFileName] = useState("main.py");
+  const [previousCode, setPreviousCode] = useState("");
+  const [showPreviousCode, setShowPreviousCode] = useState(false);
+
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -175,6 +179,7 @@ function App() {
     setAuthPage("login");
     setSelectedChallenge(null);
     setAnalysis(null);
+    setPreviousCode("");
   }
 
   // Login and registration
@@ -224,7 +229,6 @@ function App() {
         );
       }
 
-      // Supports both nested and flat login responses.
       const loggedInUser = data.user || {
         id: data.user_id ?? data.id,
         username: data.username,
@@ -239,15 +243,8 @@ function App() {
         );
       }
 
-      localStorage.setItem(
-        "nexora_token",
-        data.access_token
-      );
-
-      localStorage.setItem(
-        "nexora_user",
-        JSON.stringify(loggedInUser)
-      );
+      localStorage.setItem("nexora_token", data.access_token);
+      localStorage.setItem("nexora_user", JSON.stringify(loggedInUser));
 
       setToken(data.access_token);
       setUser(loggedInUser);
@@ -375,7 +372,44 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, token]);
 
-  // Code Intelligence
+  // Code Intelligence: Upload Python files
+  async function handleCodeFileUpload(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setError("");
+    setAnalysis(null);
+
+    if (!file.name.toLowerCase().endsWith(".py")) {
+      setError("Please upload a Python (.py) file.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 100000) {
+      setError("File is too large. Maximum size is 100 KB.");
+      event.target.value = "";
+      return;
+    }
+
+    try {
+      const content = await file.text();
+
+      if (!content.trim()) {
+        throw new Error("The selected file is empty.");
+      }
+
+      setCode(content);
+      setSelectedFileName(file.name);
+    } catch (err) {
+      setError(err.message || "Could not read the selected file.");
+    }
+
+    event.target.value = "";
+  }
+
+  // Code Intelligence: Analyze code
   async function analyzeCode() {
     if (!code.trim()) {
       setError("Please enter some Python code first.");
@@ -394,24 +428,25 @@ function App() {
         },
         body: JSON.stringify({
           code,
-          language: "python"
+          language: "python",
+          ...(previousCode.trim()
+            ? { previous_code: previousCode }
+            : {})
         })
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.detail || "Analysis failed."
-        );
+        throw new Error(data.detail || "Analysis failed.");
       }
 
       setAnalysis(data);
 
     } catch (err) {
       setError(
-        err.message.includes("fetch")
-          ? "Cannot connect to NEXORA API. Start the backend on port 8000."
+        err.message.toLowerCase().includes("fetch")
+          ? "Cannot connect to NEXORA API. Check your backend connection."
           : err.message
       );
     } finally {
@@ -497,40 +532,22 @@ function App() {
     {
       title: "OVERVIEW",
       items: [
-        {
-          label: "Dashboard",
-          icon: LayoutDashboard
-        }
+        { label: "Dashboard", icon: LayoutDashboard }
       ]
     },
     {
       title: "INTELLIGENCE",
       items: [
-        {
-          label: "Code Intelligence",
-          icon: Code2
-        },
-        {
-          label: "CareerLens",
-          icon: BriefcaseBusiness
-        },
-        {
-          label: "Learning Mentor",
-          icon: BrainCircuit
-        }
+        { label: "Code Intelligence", icon: Code2 },
+        { label: "CareerLens", icon: BriefcaseBusiness },
+        { label: "Learning Mentor", icon: BrainCircuit }
       ]
     },
     {
       title: "COMPETITION",
       items: [
-        {
-          label: "NEXORA Arena",
-          icon: Trophy
-        },
-        {
-          label: "Leaderboard",
-          icon: TrendingUp
-        }
+        { label: "NEXORA Arena", icon: Trophy },
+        { label: "Leaderboard", icon: TrendingUp }
       ]
     }
   ];
@@ -539,10 +556,7 @@ function App() {
     navigation.push({
       title: "MANAGEMENT",
       items: [
-        {
-          label: "Admin Dashboard",
-          icon: ShieldCheck
-        }
+        { label: "Admin Dashboard", icon: ShieldCheck }
       ]
     });
   }
@@ -564,13 +578,7 @@ function App() {
 
   return (
     <div className="app-shell">
-
-      {/* Sidebar */}
-      <aside
-        className={`sidebar ${
-          mobileMenu ? "sidebar-open" : ""
-        }`}
-      >
+      <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-icon">
             <BrainCircuit size={24} />
@@ -614,13 +622,10 @@ function App() {
               {group.items.map(({ label, icon: Icon }) => (
                 <button
                   key={label}
-                  className={`nav-link ${
-                    active === label ? "active" : ""
-                  }`}
+                  className={`nav-link ${active === label ? "active" : ""}`}
                   onClick={() => navigate(label)}
                 >
                   <Icon size={18} />
-
                   <span>{label}</span>
 
                   {label === "Code Intelligence" && (
@@ -628,9 +633,7 @@ function App() {
                   )}
 
                   {label === "NEXORA Arena" && (
-                    <span className="nav-new arena-tag">
-                      LIVE
-                    </span>
+                    <span className="nav-new arena-tag">LIVE</span>
                   )}
                 </button>
               ))}
@@ -645,14 +648,9 @@ function App() {
             </div>
 
             <strong>Need a hand?</strong>
+            <p>Your AI journey starts with one question.</p>
 
-            <p>
-              Your AI journey starts with one question.
-            </p>
-
-            <button
-              onClick={() => navigate("Learning Mentor")}
-            >
+            <button onClick={() => navigate("Learning Mentor")}>
               Explore mentor <ArrowUpRight size={14} />
             </button>
           </div>
@@ -685,7 +683,6 @@ function App() {
         />
       )}
 
-      {/* Main workspace */}
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left">
@@ -715,7 +712,6 @@ function App() {
         </header>
 
         <div className="page-content">
-
           {/* Dashboard */}
           {active === "Dashboard" && (
             <Dashboard
@@ -731,7 +727,7 @@ function App() {
               <PageHeading
                 eyebrow="DEVELOPMENT INTELLIGENCE"
                 title="Code Intelligence"
-                description="Analyze your code, uncover security risks and improve code quality."
+                description="Understand your code, uncover security risks and discover why improvements matter."
               />
 
               <div className="panel code-panel">
@@ -741,7 +737,7 @@ function App() {
                       <Code2 size={19} /> Code Analyzer
                     </h3>
                     <p>
-                      Python static analysis and AI-powered review.
+                      Python static analysis and Gemini-powered code intelligence.
                     </p>
                   </div>
 
@@ -752,17 +748,78 @@ function App() {
 
                 <div className="editor-toolbar">
                   <span>
-                    <FileCode2 size={15} /> main.py
+                    <FileCode2 size={15} /> {selectedFileName}
                   </span>
+
+                  <label
+                    htmlFor="code-file-upload"
+                    className="primary-button"
+                    style={{ cursor: "pointer" }}
+                  >
+                    <FileCode2 size={15} /> Upload .py
+                  </label>
+
+                  <input
+                    id="code-file-upload"
+                    type="file"
+                    accept=".py,text/x-python"
+                    onChange={handleCodeFileUpload}
+                    style={{ display: "none" }}
+                  />
+
                   <span className="language-label">PYTHON</span>
                 </div>
 
                 <textarea
                   className="code-editor"
                   value={code}
-                  onChange={e => setCode(e.target.value)}
+                  onChange={e => {
+                    setCode(e.target.value);
+                    setAnalysis(null);
+                  }}
                   spellCheck="false"
                 />
+
+                <div style={{
+                  padding: "16px 20px",
+                  borderBottom: "1px solid rgba(255,255,255,0.08)"
+                }}>
+                  <button
+                    className="secondary-button"
+                    onClick={() => setShowPreviousCode(!showPreviousCode)}
+                    style={{ marginBottom: showPreviousCode ? 14 : 0 }}
+                  >
+                    <ChevronDown
+                      size={15}
+                      style={{
+                        transform: showPreviousCode
+                          ? "rotate(180deg)"
+                          : "none"
+                      }}
+                    />
+                    {showPreviousCode
+                      ? "Hide previous version"
+                      : "Compare with previous version"}
+                  </button>
+
+                  {showPreviousCode && (
+                    <>
+                      <p className="muted-text">
+                        Paste the older version of your code here.
+                        Gemini will compare it with your current code.
+                      </p>
+
+                      <textarea
+                        className="code-editor"
+                        style={{ minHeight: 180 }}
+                        value={previousCode}
+                        onChange={e => setPreviousCode(e.target.value)}
+                        placeholder="Paste your previous Python code here..."
+                        spellCheck="false"
+                      />
+                    </>
+                  )}
+                </div>
 
                 <div className="editor-footer">
                   <span>{code.split("\n").length} lines</span>
@@ -778,15 +835,12 @@ function App() {
                 </div>
 
                 {error && (
-                  <div className="error-message">
-                    {error}
-                  </div>
+                  <div className="error-message">{error}</div>
                 )}
               </div>
 
               {analysis && (
                 <div className="results-section">
-
                   <div className="result-score panel">
                     <div>
                       <span className="result-label">
@@ -806,9 +860,7 @@ function App() {
                     <div className="panel-heading">
                       <div>
                         <h3>Static analysis results</h3>
-                        <p>
-                          Issues detected by the analyzer.
-                        </p>
+                        <p>Issues detected by the Python analyzer.</p>
                       </div>
 
                       <span className="result-count">
@@ -819,40 +871,26 @@ function App() {
                     {analysis.issues?.length ? (
                       <div className="issue-list">
                         {analysis.issues.map((issue, index) => (
-                          <div
-                            className="issue-item"
-                            key={index}
-                          >
-                            <div
-                              className={`issue-icon ${
-                                (issue.severity || "low").toLowerCase()
-                              }`}
-                            >
+                          <div className="issue-item" key={index}>
+                            <div className={`issue-icon ${
+                              (issue.severity || "low").toLowerCase()
+                            }`}>
                               <Bug size={17} />
                             </div>
 
                             <div className="issue-content">
                               <strong>
-                                {issue.title ||
-                                  issue.message ||
-                                  "Code issue"}
+                                {issue.title || issue.message || "Code issue"}
                               </strong>
 
-                              <p>
-                                {issue.message ||
-                                  issue.description}
-                              </p>
+                              <p>{issue.message || issue.description}</p>
 
-                              <span>
-                                Line {issue.line ?? "—"}
-                              </span>
+                              <span>Line {issue.line ?? "—"}</span>
                             </div>
 
-                            <span
-                              className={`severity ${
-                                (issue.severity || "low").toLowerCase()
-                              }`}
-                            >
+                            <span className={`severity ${
+                              (issue.severity || "low").toLowerCase()
+                            }`}>
                               {issue.severity || "INFO"}
                             </span>
                           </div>
@@ -865,72 +903,21 @@ function App() {
                     )}
                   </div>
 
-                  {analysis.ai_review && (
-                    <div className="panel">
-                      <div className="panel-heading">
-                        <div>
-                          <h3>
-                            <BrainCircuit size={18} />
-                            AI Code Review
-                          </h3>
-                          <p>
-                            Gemini review of code logic and quality.
-                          </p>
-                        </div>
-
-                        <span className="status-pill">
-                          <span />
-                          {analysis.ai_status || "READY"}
-                        </span>
-                      </div>
-
-                      <p className="muted-text">
-                        {analysis.ai_review.summary}
-                      </p>
-
-                      {analysis.ai_review.detected_issues?.map(
-                        (issue, i) => (
-                          <div className="issue-item" key={i}>
-                            <div className="issue-icon medium">
-                              <Lightbulb size={17} />
-                            </div>
-
-                            <div className="issue-content">
-                              <strong>
-                                {issue.title ||
-                                  issue.category ||
-                                  "AI finding"}
-                              </strong>
-
-                              <p>
-                                {issue.description ||
-                                  issue.message}
-                              </p>
-
-                              <span>
-                                Line {issue.line ?? "—"}
-                              </span>
-                            </div>
-                          </div>
-                        )
-                      )}
-
-                      {analysis.ai_review.corrected_code && (
-                        <>
-                          <h4>Suggested corrected code</h4>
-                          <pre className="code-output">
-                            {analysis.ai_review.corrected_code}
-                          </pre>
-                        </>
-                      )}
-
-                      {analysis.ai_review.expected_output && (
-                        <p className="muted-text">
-                          Expected output:{" "}
-                          {analysis.ai_review.expected_output}
-                        </p>
-                      )}
+                  {analysis.ai_status === "skipped" && (
+                    <div className="error-message">
+                      {analysis.ai_message}
                     </div>
+                  )}
+
+                  {analysis.ai_status === "unavailable" && (
+                    <div className="error-message">
+                      AI review unavailable: {analysis.ai_message}
+                      {analysis.ai_error && ` ${analysis.ai_error}`}
+                    </div>
+                  )}
+
+                  {analysis.ai_review && (
+                    <AIReport review={analysis.ai_review} />
                   )}
                 </div>
               )}
@@ -973,10 +960,7 @@ function App() {
                 </div>
 
                 <h3>Define your career goal</h3>
-
-                <p>
-                  Choose a target role to create a starter roadmap.
-                </p>
+                <p>Choose a target role to create a starter roadmap.</p>
 
                 <select
                   className="career-select"
@@ -1017,10 +1001,7 @@ function App() {
                     "Portfolio and interview preparation"
                   ].map((step, i) => (
                     <div className="roadmap-step" key={step}>
-                      <div className="roadmap-number">
-                        {i + 1}
-                      </div>
-
+                      <div className="roadmap-number">{i + 1}</div>
                       <div>
                         <strong>{step}</strong>
                         <p>
@@ -1050,9 +1031,9 @@ function App() {
                   </div>
 
                   <h3>What do you want to learn?</h3>
-
                   <p>
-                    The learning interface is ready. AI-generated answers need a connected mentor endpoint.
+                    The learning interface is ready. AI-generated answers
+                    need a connected mentor endpoint.
                   </p>
                 </div>
 
@@ -1067,9 +1048,7 @@ function App() {
                   <input
                     value={mentorQuestion}
                     onChange={e => setMentorQuestion(e.target.value)}
-                    onKeyDown={e =>
-                      e.key === "Enter" && askMentor()
-                    }
+                    onKeyDown={e => e.key === "Enter" && askMentor()}
                     placeholder="Ask a learning question..."
                   />
 
@@ -1085,20 +1064,242 @@ function App() {
           )}
 
           {/* Admin Dashboard */}
-          {active === "Admin Dashboard" &&
-            user.role === "admin" && (
-              <AdminDashboard
-                stats={adminStats}
-                users={adminUsers}
-                submissions={adminSubmissions}
-                error={adminError}
-                changeRole={changeRole}
-                refresh={loadAdmin}
-              />
-            )}
-
+          {active === "Admin Dashboard" && user.role === "admin" && (
+            <AdminDashboard
+              stats={adminStats}
+              users={adminUsers}
+              submissions={adminSubmissions}
+              error={adminError}
+              changeRole={changeRole}
+              refresh={loadAdmin}
+            />
+          )}
         </div>
       </main>
+    </div>
+  );
+}
+
+// Complete AI Code Intelligence Report
+function AIReport({ review }) {
+  const quality = review.quality_assessment || {};
+
+  return (
+    <div className="panel ai-report">
+      <div className="panel-heading">
+        <div>
+          <h3>
+            <BrainCircuit size={20} />
+            NEXORA AI Code Intelligence
+          </h3>
+          <p>Deep code understanding powered by Gemini.</p>
+        </div>
+
+        <span className="status-pill">
+          <span /> AI REVIEW COMPLETE
+        </span>
+      </div>
+
+      <div className="ai-report-section">
+        <h4>1. Overall understanding</h4>
+        <p>{review.summary || "No summary available."}</p>
+      </div>
+
+      <div className="ai-report-section">
+        <h4>2. Code purpose</h4>
+        <p>{review.purpose || "Purpose not provided."}</p>
+      </div>
+
+      {review.overall_verdict && (
+        <div className="ai-verdict">
+          <Sparkles size={20} />
+          <div>
+            <strong>Overall verdict</strong>
+            <p>{review.overall_verdict}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="ai-report-section">
+        <h4>3. How your code works</h4>
+
+        {review.how_it_works?.length ? (
+          review.how_it_works.map((step, i) => (
+            <div className="roadmap-step" key={i}>
+              <div className="roadmap-number">
+                {step.step ?? i + 1}
+              </div>
+
+              <div>
+                <strong>{step.title}</strong>
+                <p>{step.explanation}</p>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="muted-text">No walkthrough available.</p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>4. Important components</h4>
+
+        {review.components?.length ? (
+          review.components.map((item, i) => (
+            <div className="ai-detail-card" key={i}>
+              <strong>{item.name}</strong>
+              <p>{item.purpose}</p>
+              <span>{item.importance}</span>
+            </div>
+          ))
+        ) : (
+          <p className="muted-text">No components identified.</p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>5. What is good about this code?</h4>
+
+        {review.strengths?.length ? (
+          review.strengths.map((item, i) => (
+            <div className="ai-list-item" key={i}>
+              <CheckCircle2 size={17} />
+              <span>{item}</span>
+            </div>
+          ))
+        ) : (
+          <p className="muted-text">No strengths reported.</p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>6. Code quality assessment</h4>
+
+        <div className="quality-grid">
+          {Object.entries(quality).map(([key, value]) => (
+            <div className="quality-card" key={key}>
+              <span>{key.replaceAll("_", " ")}</span>
+              <p>{value}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="ai-report-section">
+        <h4>7. Detected issues</h4>
+
+        {review.detected_issues?.length ? (
+          review.detected_issues.map((issue, i) => (
+            <div className="issue-item" key={i}>
+              <div className={`issue-icon ${
+                (issue.severity || "medium").toLowerCase()
+              }`}>
+                <Bug size={17} />
+              </div>
+
+              <div className="issue-content">
+                <strong>{issue.title || "AI finding"}</strong>
+                <p>{issue.explanation}</p>
+                <span>
+                  Line {issue.line ?? "—"} · {issue.category || "General"}
+                </span>
+                <p>
+                  <strong>Suggested fix:</strong>{" "}
+                  {issue.suggestion}
+                </p>
+              </div>
+
+              <span className={`severity ${
+                (issue.severity || "medium").toLowerCase()
+              }`}>
+                {issue.severity || "INFO"}
+              </span>
+            </div>
+          ))
+        ) : (
+          <p className="muted-text">
+            No additional AI issues detected.
+          </p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>8. What changed and why?</h4>
+
+        {review.changes?.length ? (
+          review.changes.map((item, i) => (
+            <div className="ai-detail-card" key={i}>
+              <strong>{item.change}</strong>
+              <p>
+                <b>Reason:</b> {item.reason}
+              </p>
+              <span>
+                <b>Benefit:</b> {item.benefit}
+              </span>
+            </div>
+          ))
+        ) : (
+          <p className="muted-text">
+            No changes were identified or suggested.
+            Provide a previous version to compare development changes.
+          </p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>9. Suggested corrected code</h4>
+
+        {review.corrected_code ? (
+          <pre className="code-output">
+            {review.corrected_code}
+          </pre>
+        ) : (
+          <p className="muted-text">No corrected code was returned.</p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>10. What can you learn from this code?</h4>
+
+        {review.learning_points?.length ? (
+          review.learning_points.map((item, i) => (
+            <div className="ai-detail-card" key={i}>
+              <strong>{item.concept}</strong>
+              <p>{item.explanation}</p>
+            </div>
+          ))
+        ) : (
+          <p className="muted-text">No learning points returned.</p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>11. Recommended next steps</h4>
+
+        {review.next_steps?.length ? (
+          review.next_steps.map((item, i) => (
+            <div className="ai-detail-card" key={i}>
+              <strong>
+                {item.task}
+                {" "}
+                <span className={`severity ${
+                  (item.priority || "medium").toLowerCase()
+                }`}>
+                  {item.priority || "medium"}
+                </span>
+              </strong>
+              <p>{item.reason}</p>
+            </div>
+          ))
+        ) : (
+          <p className="muted-text">No next steps returned.</p>
+        )}
+      </div>
+
+      <div className="ai-report-section">
+        <h4>12. Expected behavior</h4>
+        <p>{review.expected_output || "Not determinable from the provided code."}</p>
+      </div>
     </div>
   );
 }
@@ -1118,7 +1319,6 @@ function AuthScreen({
   return (
     <div className="auth-screen">
       <div className="auth-card">
-
         <div className="auth-brand">
           <div className="brand-icon">
             <BrainCircuit size={25} />
@@ -1136,9 +1336,7 @@ function AuthScreen({
         </div>
 
         <h2>
-          {register
-            ? "Create your account."
-            : "Welcome back."}
+          {register ? "Create your account." : "Welcome back."}
         </h2>
 
         <p className="auth-description">
@@ -1156,10 +1354,7 @@ function AuthScreen({
                 minLength={3}
                 value={form.username}
                 onChange={e =>
-                  setForm({
-                    ...form,
-                    username: e.target.value
-                  })
+                  setForm({ ...form, username: e.target.value })
                 }
                 placeholder="Your username"
               />
@@ -1173,10 +1368,7 @@ function AuthScreen({
               type="email"
               value={form.email}
               onChange={e =>
-                setForm({
-                  ...form,
-                  email: e.target.value
-                })
+                setForm({ ...form, email: e.target.value })
               }
               placeholder="you@example.com"
             />
@@ -1190,20 +1382,13 @@ function AuthScreen({
               type="password"
               value={form.password}
               onChange={e =>
-                setForm({
-                  ...form,
-                  password: e.target.value
-                })
+                setForm({ ...form, password: e.target.value })
               }
               placeholder="Enter your password"
             />
           </label>
 
-          {error && (
-            <div className="error-message">
-              {error}
-            </div>
-          )}
+          {error && <div className="error-message">{error}</div>}
 
           <button
             className="primary-button auth-submit"
@@ -1220,14 +1405,10 @@ function AuthScreen({
         </form>
 
         <p className="auth-switch">
-          {register
-            ? "Already have an account?"
-            : "New to NEXORA?"}
+          {register ? "Already have an account?" : "New to NEXORA?"}
 
           <button
-            onClick={() => setPage(
-              register ? "login" : "register"
-            )}
+            onClick={() => setPage(register ? "login" : "register")}
           >
             {register ? "Sign in" : "Create account"}
           </button>
@@ -1297,7 +1478,8 @@ function Dashboard({ navigate, profile, submissions }) {
           </h2>
 
           <p>
-            From understanding your code to testing your skills, turn your potential into measurable progress.
+            From understanding your code to testing your skills,
+            turn your potential into measurable progress.
           </p>
 
           <button
@@ -1365,9 +1547,7 @@ function Dashboard({ navigate, profile, submissions }) {
       <section className="section-heading">
         <div>
           <h3>Your intelligence modules</h3>
-          <p>
-            Tools designed to help you think, create and grow.
-          </p>
+          <p>Tools designed to help you think, create and grow.</p>
         </div>
       </section>
 
@@ -1429,12 +1609,10 @@ function Dashboard({ navigate, profile, submissions }) {
             onClick={() => navigate("Code Intelligence")}
           >
             <Code2 />
-
             <div>
               <strong>Analyze your code</strong>
               <span>Find bugs and improve quality</span>
             </div>
-
             <ArrowUpRight />
           </button>
 
@@ -1443,12 +1621,10 @@ function Dashboard({ navigate, profile, submissions }) {
             onClick={() => navigate("NEXORA Arena")}
           >
             <Trophy />
-
             <div>
               <strong>Solve a challenge</strong>
               <span>Test your problem-solving skills</span>
             </div>
-
             <ArrowUpRight />
           </button>
 
@@ -1457,12 +1633,10 @@ function Dashboard({ navigate, profile, submissions }) {
             onClick={() => navigate("CareerLens")}
           >
             <Target />
-
             <div>
               <strong>Build a career roadmap</strong>
               <span>Choose your next destination</span>
             </div>
-
             <ArrowUpRight />
           </button>
         </div>
@@ -1526,10 +1700,7 @@ function Module({
   return (
     <div className="module-card">
       <div className="module-top">
-        <div className={`module-icon ${color}`}>
-          {icon}
-        </div>
-
+        <div className={`module-icon ${color}`}>{icon}</div>
         <span className="module-label">{label}</span>
       </div>
 
@@ -1595,9 +1766,7 @@ function Arena({
           >
             <ShieldCheck size={20} />
             <strong>Pure Arena</strong>
-            <span>
-              No AI assistance under the competition rules.
-            </span>
+            <span>No AI assistance under the competition rules.</span>
           </button>
 
           <button
@@ -1608,9 +1777,7 @@ function Arena({
           >
             <BrainCircuit size={20} />
             <strong>AI Arena</strong>
-            <span>
-              AI allowed. Explain and defend your solution.
-            </span>
+            <span>AI allowed. Explain and defend your solution.</span>
           </button>
         </div>
 
@@ -1624,9 +1791,7 @@ function Arena({
       <div className="section-heading arena-section-heading">
         <div>
           <h3>Available challenges</h3>
-          <p>
-            Choose a problem and explore its requirements.
-          </p>
+          <p>Choose a problem and explore its requirements.</p>
         </div>
 
         <span className="result-count">
@@ -1640,18 +1805,14 @@ function Arena({
             <button
               key={ch.id}
               className={`challenge-card ${
-                selected?.id === ch.id
-                  ? "challenge-selected"
-                  : ""
+                selected?.id === ch.id ? "challenge-selected" : ""
               }`}
               onClick={() => setSelected(ch)}
             >
               <div className="challenge-main">
-                <span
-                  className={`difficulty ${
-                    (ch.difficulty || "easy").toLowerCase()
-                  }`}
-                >
+                <span className={`difficulty ${
+                  (ch.difficulty || "easy").toLowerCase()
+                }`}>
                   {ch.difficulty}
                 </span>
 
@@ -1670,17 +1831,14 @@ function Arena({
           {selected ? (
             <>
               <div className="detail-top">
-                <span
-                  className={`difficulty ${
-                    (selected.difficulty || "easy").toLowerCase()
-                  }`}
-                >
+                <span className={`difficulty ${
+                  (selected.difficulty || "easy").toLowerCase()
+                }`}>
                   {selected.difficulty}
                 </span>
 
                 <span className="challenge-points">
-                  <Award size={16} />
-                  {selected.points} points
+                  <Award size={16} /> {selected.points} points
                 </span>
               </div>
 
@@ -1688,7 +1846,6 @@ function Arena({
               <p>{selected.description}</p>
 
               <h4>Example input</h4>
-
               <pre>
                 {selected.example_input ||
                   selected.input ||
@@ -1696,7 +1853,6 @@ function Arena({
               </pre>
 
               <h4>Expected output</h4>
-
               <pre>
                 {selected.expected_output ||
                   selected.output ||
@@ -1720,27 +1876,18 @@ function Arena({
                   disabled={submitting}
                   onClick={submit}
                 >
-                  {submitting
-                    ? "Submitting..."
-                    : "Submit solution"}
-
+                  {submitting ? "Submitting..." : "Submit solution"}
                   <ArrowRight size={15} />
                 </button>
               </div>
 
-              {error && (
-                <div className="error-message">
-                  {error}
-                </div>
-              )}
+              {error && <div className="error-message">{error}</div>}
             </>
           ) : (
             <div className="empty-state">
               <Code2 size={32} />
               <h3>Select a challenge</h3>
-              <p>
-                Choose a problem from the list to view its details.
-              </p>
+              <p>Choose a problem from the list to view its details.</p>
             </div>
           )}
         </div>
@@ -1748,12 +1895,11 @@ function Arena({
 
       <div className="integrity-strip">
         <ShieldCheck size={23} />
-
         <div>
           <strong>NEXORA Integrity Engine</strong>
-
           <p>
-            Solution explanations and follow-up defense checks measure understanding, not guess whether AI was used.
+            Solution explanations and follow-up defense checks measure
+            understanding, not guess whether AI was used.
           </p>
         </div>
       </div>
@@ -1819,7 +1965,6 @@ function Leaderboard({ players }) {
 
               <div className="leader-info">
                 <strong>{p.username || "Developer"}</strong>
-
                 <span>
                   {p.solved_challenges ?? p.solved ?? 0} solved
                 </span>
@@ -1861,21 +2006,14 @@ function AdminDashboard({
         description="Monitor NEXORA users, activity, challenges and submissions."
       />
 
-      {error && (
-        <div className="error-message">
-          {error}
-        </div>
-      )}
+      {error && <div className="error-message">{error}</div>}
 
       <div className="admin-toolbar">
         <span className="status-pill">
           <span /> ADMIN ACCESS
         </span>
 
-        <button
-          className="primary-button"
-          onClick={refresh}
-        >
+        <button className="primary-button" onClick={refresh}>
           Refresh data <Activity size={15} />
         </button>
       </div>
@@ -1916,15 +2054,10 @@ function AdminDashboard({
             <h3>
               <Users size={18} /> User management
             </h3>
-
-            <p>
-              Manage registered NEXORA accounts and roles.
-            </p>
+            <p>Manage registered NEXORA accounts and roles.</p>
           </div>
 
-          <span className="result-count">
-            {users.length} users
-          </span>
+          <span className="result-count">{users.length} users</span>
         </div>
 
         <div className="admin-table-wrap">
@@ -1956,9 +2089,7 @@ function AdminDashboard({
                     <select
                       className="role-select"
                       value={u.role}
-                      onChange={e =>
-                        changeRole(u.id, e.target.value)
-                      }
+                      onChange={e => changeRole(u.id, e.target.value)}
                     >
                       <option value="user">User</option>
                       <option value="admin">Admin</option>
@@ -1977,7 +2108,6 @@ function AdminDashboard({
             <h3>
               <Terminal size={18} /> Recent submissions
             </h3>
-
             <p>Latest Arena activity.</p>
           </div>
 
@@ -1988,10 +2118,7 @@ function AdminDashboard({
 
         {submissions.length ? (
           submissions.map((s, i) => (
-            <div
-              className="issue-item"
-              key={s.id || i}
-            >
+            <div className="issue-item" key={s.id || i}>
               <div className="issue-icon medium">
                 <Code2 size={17} />
               </div>
@@ -1999,13 +2126,11 @@ function AdminDashboard({
               <div className="issue-content">
                 <strong>
                   {s.username || "User"} —{" "}
-                  {s.challenge_title ||
-                    `Challenge ${s.challenge_id}`}
+                  {s.challenge_title || `Challenge ${s.challenge_id}`}
                 </strong>
 
                 <p>
-                  {s.status || "Pending"} ·{" "}
-                  {s.language || "Python"}
+                  {s.status || "Pending"} · {s.language || "Python"}
                 </p>
 
                 <span>{s.submitted_at || ""}</span>
@@ -2017,9 +2142,7 @@ function AdminDashboard({
             </div>
           ))
         ) : (
-          <p className="muted-text">
-            No submissions yet.
-          </p>
+          <p className="muted-text">No submissions yet.</p>
         )}
       </div>
     </section>
